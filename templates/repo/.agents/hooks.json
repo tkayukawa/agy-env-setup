@@ -1,0 +1,44 @@
+{
+  "loop-guard": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "bash ./hooks/session-init.sh",
+        "timeout": 5
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "run_command|write_file|edit_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "./hooks/guard-tools.sh",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "./hooks/redact-output.sh",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  },
+  "loop-gate": {
+    "Stop": [
+      {
+        "type": "command",
+        "command": "./hooks/loop-gate.sh",
+        "timeout": 900
+      }
+    ]
+  }
+}

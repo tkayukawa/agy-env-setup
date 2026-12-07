@@ -1,0 +1,16 @@
+# Copy to terraform.tfvars (gitignored) and populate per customer non-prod GCP project.
+project_id  = "example-client-dev"
+name_prefix = "agy"
+
+operator_members = [
+  "user:developer@example.com"
+]
+
+readonly_roles = [
+  "roles/viewer",
+  "roles/logging.viewer"
+]
+
+deployer_roles = [
+  # e.g., "roles/run.developer", "roles/artifactregistry.writer"
+]

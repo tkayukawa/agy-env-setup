@@ -1,2 +1,86 @@
 # agy-env-setup
-Antigrabity 開発環境設定用資産
+
+Antigravity CLI (`agy`) の **Terminal Sandbox** を活用し、以下の運用を安全に実現するためのテンプレート・フック・JIT（Just-In-Time）認証ブローカー・Terraform IAM モジュール集です。
+
+1. **ローカル・ループエンジニアリング**: 認証情報ゼロ＆ネットワーク制限された Sandbox 内でコード修正・テスト・`terraform fmt/validate` を自律反復。
+2. **`herdr` マルチエージェント並列運用**: 顧客リポジトリ直下の指示エージェント（`lead`）と、`git worktree` 分離された実装ワーカー（`worker`）を役割分離。
+3. **オンデマンド JIT クラウド実行**: AWS / Google Cloud / Terraform (`plan`・`apply`) / Docker / Git (`push`) が必要なときだけ、人間の都度承認（`force_ask`）と短命トークン（STS AssumeRole / GCP SA Impersonation）で一時実行。
+
+---
+
+## パブリック公開時の秘密情報・顧客情報保護設計
+
+本リポジトリはパブリック公開を前提としているため、**秘密情報および顧客固有識別子をリポジトリに含めない構造**になっています。
+
+- 本リポジトリにある設定はすべて **汎用テンプレート**（`*.example.json`, `*.tfvars.example`）です。
+- 顧客別のアカウント ID・プロジェクト ID・Terraform 変数・状態・実行監査ログは `.gitignore` で除外しています：
+  - `cloud-policy.json`, `.agents/cloud-policy.json`, `local/`
+  - `*.tfvars`, `*.tfstate*`, `.terraform/`, `*.tfplan`, `tfplan`
+  - `.env*`, `*.pem`, `*.key`, `*credentials*.json`
+  - `.agents/logs/`, `.agents/loop/`, `*BLOCKED.md`
+- GitHub Actions（[.github/workflows/security-check.yml](.github/workflows/security-check.yml)）と [.gitleaks.toml](.gitleaks.toml) により、シークレット混入・構文エラー・テスト失敗を自動検知します。
+
+---
+
+## ディレクトリ構成
+
+```text
+agy-env-setup/
+├── config/
+│   └── antigravity-cli.settings.example.json  # ~/.gemini/antigravity-cli/settings.json 用雛形
+├── docs/
+│   ├── architecture-and-build-log.md          # 全体像・設計知見・実装プロセス記録（ブログ執筆用）
+│   └── phase0-verification.md                 # Phase 0 実機確認手順書（Google Workspace / Hooks / herdr）
+├── infra/terraform/
+│   ├── aws/                                   # AI Agent 専用 IAM Role + Permission Boundary
+│   └── gcp/                                   # AI Agent 専用 Service Account (鍵レス Impersonation)
+├── scripts/
+│   ├── install-cli-settings.sh                # ~/.gemini/antigravity-cli/settings.json への安全なマージ
+│   ├── init-repo.sh                           # 顧客リポジトリへ .agents/ と scripts/ を導入
+│   ├── herdr-agent.sh                         # worktree 分離した lead / worker セッション起動
+│   └── phase0-smoke.sh                        # ローカル環境チェック
+├── templates/repo/                            # 顧客アプリリポジトリへ配布される実体
+│   ├── AGENTS.md
+│   ├── .agents/
+│   │   ├── hooks.json
+│   │   ├── cloud-policy.example.json
+│   │   ├── hooks/ (guard-tools.sh, redact-output.sh, loop-gate.sh)
+│   │   └── skills/cloud-ops/SKILL.md
+│   └── scripts/ (cloud-exec.sh, verify.example.sh)
+└── tests/
+    ├── test-hooks.sh                          # PreToolUse / Stop フックの単体テスト
+    └── test-cloud-exec.sh                     # JIT ブローカーのポリシー強制テスト
+```
+
+---
+
+## クイックスタート
+
+### 1. Phase 0: 環境確認
+```bash
+./scripts/phase0-smoke.sh
+```
+手順の詳細は [docs/phase0-verification.md](docs/phase0-verification.md) を参照してください。
+
+### 2. CLI グローバル設定の配置
+```bash
+./scripts/install-cli-settings.sh
+```
+既存の `trustedWorkspaces` 等を残したまま `~/.gemini/antigravity-cli/settings.json` へ設定を安全にマージします（バックアップ `.bak` も自動作成されます）。
+
+### 3. 顧客アプリケーションリポジトリへの適用
+```bash
+./scripts/init-repo.sh /path/to/clients/<customer>/<app-repo>
+cd /path/to/clients/<customer>/<app-repo>
+cp .agents/cloud-policy.example.json .agents/cloud-policy.json
+# .agents/cloud-policy.json に顧客の dev/stg アカウント・プロジェクト ID を設定（公開リポジトリには絶対コミットしないこと）
+```
+
+### 4. `herdr` での起動
+```bash
+# 指示エージェント（1リポジトリ1本：JIT cloud-exec.sh 要求可）
+/path/to/agy-env-setup/scripts/herdr-agent.sh lead /path/to/clients/<customer>/<app-repo>
+
+# 並列ワーカー（worktree 分離：ローカルループ専任、クラウド実行禁止）
+/path/to/agy-env-setup/scripts/herdr-agent.sh worker /path/to/clients/<customer>/<app-repo> feat-api main
+```

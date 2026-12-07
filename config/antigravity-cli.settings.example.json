@@ -1,0 +1,52 @@
+{
+  "enableTerminalSandbox": true,
+  "toolPermission": "proceed-in-sandbox",
+  "allowNonWorkspaceAccess": false,
+  "permissions": {
+    "allow": [
+      "command(git status)",
+      "command(git diff)",
+      "command(git log)",
+      "command(git add)",
+      "command(git commit)",
+      "command(git branch)",
+      "command(git switch)",
+      "command(git worktree)",
+      "command(./scripts/verify.sh)",
+      "command(scripts/verify.sh)",
+      "command(printenv AGY_AGENT_ROLE)",
+      "command(terraform fmt)",
+      "command(terraform validate)",
+      "command(regex:npm run (build|lint|typecheck|test))",
+      "read_url(registry.npmjs.org)",
+      "read_url(pypi.org)",
+      "read_url(files.pythonhosted.org)",
+      "read_url(proxy.golang.org)"
+    ],
+    "ask": [],
+    "deny": [
+      "command(aws)",
+      "command(gcloud)",
+      "command(gsutil)",
+      "command(bq)",
+      "command(terraform apply)",
+      "command(terraform destroy)",
+      "command(terraform plan)",
+      "command(terraform init)",
+      "command(pulumi)",
+      "command(kubectl)",
+      "command(helm)",
+      "command(docker)",
+      "command(git push)",
+      "read_file(~/.aws)",
+      "read_file(~/.config/gcloud)",
+      "read_file(~/.ssh)",
+      "read_file(~/.git-credentials)",
+      "write_file(.agents/)",
+      "write_file(scripts/cloud-exec.sh)",
+      "write_file(scripts/verify.sh)",
+      "read_url(googleapis.com)",
+      "read_url(amazonaws.com)"
+    ]
+  }
+}

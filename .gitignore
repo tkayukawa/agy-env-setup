@@ -1,0 +1,39 @@
+# Secrets, credentials, and private keys
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*credentials*.json
+*service-account*.json
+
+# Customer-specific policies & local overrides (never commit real customer IDs to public repo)
+cloud-policy.json
+.agents/cloud-policy.json
+local/
+
+# Terraform state, variable files, and plans
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+*.tfplan
+tfplan
+crash.log
+
+# Antigravity runtime logs & loop state
+.agents/logs/
+.agents/loop/
+*BLOCKED.md
+PROGRESS.md
+
+# OS / editor artifacts
+.DS_Store
+*.swp
+*~
+
+# Developer
+work/

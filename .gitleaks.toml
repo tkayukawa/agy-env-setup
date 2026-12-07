@@ -1,0 +1,18 @@
+title = "agy-env-setup secret & customer boundary scan"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Allow sanitized documentation and example placeholders"
+paths = [
+  '''^docs/''',
+  '''\.example\.json$''',
+  '''\.tfvars\.example$''',
+  '''^tests/''',
+]
+regexes = [
+  '''123456789012''',
+  '''example-client-dev''',
+  '''example-client-stg''',
+]

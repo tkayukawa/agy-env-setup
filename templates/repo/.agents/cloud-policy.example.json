@@ -1,0 +1,44 @@
+{
+  "_comment": "Copy to .agents/cloud-policy.json inside a PRIVATE customer repo (never commit real IDs to public agy-env-setup).",
+  "customer": "example-client",
+  "allowedEnvs": ["dev", "stg"],
+  "ttlSeconds": 900,
+  "aws": {
+    "accountId": "123456789012",
+    "region": "ap-northeast-1",
+    "roles": {
+      "dev": {
+        "readonly": "arn:aws:iam::123456789012:role/ai-agent-readonly",
+        "deployer": "arn:aws:iam::123456789012:role/ai-agent-dev-deployer"
+      },
+      "stg": {
+        "readonly": "arn:aws:iam::123456789012:role/ai-agent-readonly"
+      }
+    }
+  },
+  "gcp": {
+    "projects": {
+      "dev": "example-client-dev",
+      "stg": "example-client-stg"
+    },
+    "serviceAccounts": {
+      "dev": {
+        "readonly": "ai-agent-readonly@example-client-dev.iam.gserviceaccount.com",
+        "deployer": "ai-agent-dev-deployer@example-client-dev.iam.gserviceaccount.com"
+      },
+      "stg": {
+        "readonly": "ai-agent-readonly@example-client-stg.iam.gserviceaccount.com"
+      }
+    }
+  },
+  "docker": {
+    "allowedRegistries": [
+      "123456789012.dkr.ecr.ap-northeast-1.amazonaws.com/",
+      "asia-northeast1-docker.pkg.dev/example-client-dev/"
+    ]
+  },
+  "terraform": {
+    "allowedEnvs": ["dev", "stg"],
+    "applyAllowedEnvs": ["dev"]
+  }
+}
