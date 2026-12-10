@@ -66,5 +66,5 @@ done
 
 echo "Installed agy-env-setup kit into: $TARGET_DIR"
 if [ ! -f "$TARGET_DIR/.agents/cloud-policy.json" ]; then
-  echo "Next: copy .agents/cloud-policy.example.json -> .agents/cloud-policy.json and set customer dev/stg IDs."
+  echo "Next: copy .agents/cloud-policy.example.json -> .agents/cloud-policy.json and set customer sandbox/dev IDs."
 fi

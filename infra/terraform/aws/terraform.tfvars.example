@@ -1,5 +1,5 @@
 # Copy to terraform.tfvars (gitignored) and populate per customer non-prod account.
-name_prefix = "example-client-dev"
+operator_name = "example-user"
 
 trusted_principal_arns = [
   "arn:aws:iam::123456789012:role/aws-reserved/sso.amazonaws.com/ap-northeast-1/AWSReservedSSO_Developer_0000000000000000"
@@ -8,7 +8,4 @@ trusted_principal_arns = [
 max_session_duration = 3600
 require_mfa          = false
 allowed_regions      = ["ap-northeast-1"]
-
-deployer_policy_arns = [
-  # Attach least-privilege customer/project policies (never AdministratorAccess)
-]
+enable_admin_role    = true

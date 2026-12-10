@@ -1,44 +1,51 @@
 {
-  "_comment": "Copy to .agents/cloud-policy.json inside a PRIVATE customer repo (never commit real IDs to public agy-env-setup).",
   "customer": "example-client",
-  "allowedEnvs": ["dev", "stg"],
+  "allowedEnvs": ["sandbox", "dev"],
   "ttlSeconds": 900,
   "aws": {
     "accountId": "123456789012",
     "region": "ap-northeast-1",
     "roles": {
-      "dev": {
-        "readonly": "arn:aws:iam::123456789012:role/ai-agent-readonly",
-        "deployer": "arn:aws:iam::123456789012:role/ai-agent-dev-deployer"
+      "sandbox": {
+        "reader": "arn:aws:iam::123456789012:role/agent-example-user-reader",
+        "writer": "arn:aws:iam::123456789012:role/agent-example-user-writer",
+        "admin": "arn:aws:iam::123456789012:role/agent-example-user-admin"
       },
-      "stg": {
-        "readonly": "arn:aws:iam::123456789012:role/ai-agent-readonly"
-      }
+      "dev": {
+        "reader": "arn:aws:iam::123456789012:role/agent-example-user-reader",
+        "writer": "arn:aws:iam::123456789012:role/agent-example-user-writer"
+      },
+      "prod": {}
     }
   },
   "gcp": {
     "projects": {
+      "sandbox": "example-client-sandbox",
       "dev": "example-client-dev",
-      "stg": "example-client-stg"
+      "prod": "example-client-prod"
     },
     "serviceAccounts": {
-      "dev": {
-        "readonly": "ai-agent-readonly@example-client-dev.iam.gserviceaccount.com",
-        "deployer": "ai-agent-dev-deployer@example-client-dev.iam.gserviceaccount.com"
+      "sandbox": {
+        "reader": "agent-example-user-reader@example-client-sandbox.iam.gserviceaccount.com",
+        "writer": "agent-example-user-writer@example-client-sandbox.iam.gserviceaccount.com",
+        "admin": "agent-example-user-admin@example-client-sandbox.iam.gserviceaccount.com"
       },
-      "stg": {
-        "readonly": "ai-agent-readonly@example-client-stg.iam.gserviceaccount.com"
-      }
+      "dev": {
+        "reader": "agent-example-user-reader@example-client-dev.iam.gserviceaccount.com",
+        "writer": "agent-example-user-writer@example-client-dev.iam.gserviceaccount.com"
+      },
+      "prod": {}
     }
   },
   "docker": {
     "allowedRegistries": [
       "123456789012.dkr.ecr.ap-northeast-1.amazonaws.com/",
+      "asia-northeast1-docker.pkg.dev/example-client-sandbox/",
       "asia-northeast1-docker.pkg.dev/example-client-dev/"
     ]
   },
   "terraform": {
-    "allowedEnvs": ["dev", "stg"],
-    "applyAllowedEnvs": ["dev"]
+    "allowedEnvs": ["sandbox", "dev"],
+    "applyAllowedEnvs": ["sandbox"]
   }
 }

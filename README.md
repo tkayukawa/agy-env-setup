@@ -32,11 +32,13 @@ agy-env-setup/
 │   ├── architecture-and-build-log.md          # 全体像・設計知見・実装プロセス記録（ブログ執筆用）
 │   └── phase0-verification.md                 # Phase 0 実機確認手順書（Google Workspace / Hooks / herdr）
 ├── infra/terraform/
-│   ├── aws/                                   # AI Agent 専用 IAM Role + Permission Boundary
-│   └── gcp/                                   # AI Agent 専用 Service Account (鍵レス Impersonation)
+│   ├── aws/                                   # AI Agent 専用 IAM Role + Permission Boundary モジュール
+│   ├── gcp/                                   # AI Agent 専用 Service Account モジュール (鍵レス Impersonation)
+│   └── examples/gcp-project/                  # GCP プロジェクト別呼び出しルート構成の雛形
 ├── scripts/
 │   ├── install-cli-settings.sh                # ~/.gemini/antigravity-cli/settings.json への安全なマージ
 │   ├── init-repo.sh                           # 顧客リポジトリへ .agents/ と scripts/ を導入
+│   ├── new-gcp-project-tf.sh                  # GCP プロジェクト別 Terraform ディレクトリ生成 (local/gcp/<id> 等)
 │   ├── herdr-agent.sh                         # worktree 分離した lead / worker セッション起動
 │   └── phase0-smoke.sh                        # ローカル環境チェック
 ├── templates/repo/                            # 顧客アプリリポジトリへ配布される実体
@@ -73,7 +75,7 @@ agy-env-setup/
 ./scripts/init-repo.sh /path/to/clients/<customer>/<app-repo>
 cd /path/to/clients/<customer>/<app-repo>
 cp .agents/cloud-policy.example.json .agents/cloud-policy.json
-# .agents/cloud-policy.json に顧客の dev/stg アカウント・プロジェクト ID を設定（公開リポジトリには絶対コミットしないこと）
+# .agents/cloud-policy.json に顧客の sandbox / dev アカウント・プロジェクト ID を設定（prod は恒久ブロック、公開リポにはコミットしないこと）
 ```
 
 ### 4. `herdr` での起動

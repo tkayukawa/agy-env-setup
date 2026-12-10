@@ -73,12 +73,12 @@ assert_decision "normal src edit allowed" "allow" "$(write_payload 'src/app.ts')
 
 # 4. cloud-exec.sh gating (force_ask for lead, deny for worker, deny if chained)
 assert_decision "clean cloud-exec.sh forces ask for lead" "force_ask" \
-  "$(cmd_payload './scripts/cloud-exec.sh --env dev --role readonly --reason "check" -- aws ecs list-clusters' true)"
+  "$(cmd_payload './scripts/cloud-exec.sh --env sandbox --role reader --reason "check" -- aws ecs list-clusters' true)"
 assert_decision "cloud-exec.sh denied for worker" "deny" \
-  "$(cmd_payload './scripts/cloud-exec.sh --env dev --role readonly --reason "check" -- aws ecs list-clusters' true)" \
+  "$(cmd_payload './scripts/cloud-exec.sh --env sandbox --role reader --reason "check" -- aws ecs list-clusters' true)" \
   "AGY_AGENT_ROLE=worker"
 assert_decision "chained cloud-exec.sh denied" "deny" \
-  "$(cmd_payload './scripts/cloud-exec.sh --env dev --role readonly --reason "x" -- aws s3 ls; rm -rf /' true)"
+  "$(cmd_payload './scripts/cloud-exec.sh --env sandbox --role reader --reason "x" -- aws s3 ls; rm -rf /' true)"
 
 # 5. Stop hook loop-gate.sh tests in a temp git repo
 TMP_WS=$(mktemp -d)

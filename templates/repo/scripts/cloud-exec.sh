@@ -1,5 +1,9 @@
 #!/usr/bin/env bash
 # JIT credential broker & policy-enforced execution wrapper for AWS, GCP, Terraform, Docker, and Git.
+# Supports 3 modern role tiers:
+#   - reader : read-only inspection, terraform plan, local docker build
+#   - writer : non-IAM deployments, terraform apply (plan file), docker push, git push
+#   - admin  : elevated operations when IAM/project-level changes are explicitly required
 # Never writes cloud credentials to disk; injects short-lived tokens only into the child subshell.
 set -euo pipefail
 
@@ -9,12 +13,13 @@ REPO_ROOT=$(cd "$SCRIPT_DIR/.." && pwd)
 usage() {
   cat >&2 <<'EOF'
 Usage:
-  ./scripts/cloud-exec.sh --env <dev|stg> --role <readonly|deployer> --reason "<why>" [--dry-run] -- <command...>
+  ./scripts/cloud-exec.sh --env <sandbox|dev> --role <reader|writer|admin> --reason "<why>" [--dry-run] -- <command...>
 
 Examples:
-  ./scripts/cloud-exec.sh --env dev --role readonly --reason "Preview infra" -- terraform plan -out=tfplan
-  ./scripts/cloud-exec.sh --env dev --role deployer --reason "Apply plan" -- terraform apply tfplan
-  ./scripts/cloud-exec.sh --env dev --role readonly --reason "Inspect logs" -- gcloud run services list
+  ./scripts/cloud-exec.sh --env sandbox --role reader --reason "Preview infra" -- terraform plan -out=tfplan
+  ./scripts/cloud-exec.sh --env sandbox --role writer --reason "Apply plan" -- terraform apply tfplan
+  ./scripts/cloud-exec.sh --env sandbox --role admin  --reason "Apply IAM bindings" -- terraform apply tfplan
+  ./scripts/cloud-exec.sh --env sandbox --role reader --reason "Inspect logs" -- gcloud run services list
 EOF
   exit 2
 }
@@ -79,8 +84,8 @@ if grep -Eiq '^(prod|production|prd)($|[-_])' <<<"$ENV_NAME"; then
 fi
 
 case "$ROLE_NAME" in
-  readonly|deployer) ;;
-  *) die "Invalid --role '$ROLE_NAME'. Allowed: readonly, deployer." ;;
+  reader|writer|admin) ;;
+  *) die "Invalid --role '$ROLE_NAME'. Allowed: reader, writer, admin." ;;
 esac
 
 POLICY_FILE="${AGY_CLOUD_POLICY_FILE:-$REPO_ROOT/.agents/cloud-policy.json}"
@@ -96,18 +101,29 @@ if ! [[ "$TTL_SECONDS" =~ ^[0-9]+$ ]] || [ "$TTL_SECONDS" -lt 900 ] || [ "$TTL_S
   TTL_SECONDS=900
 fi
 
+AWS_ROLE_ARN=$(jq -r --arg e "$ENV_NAME" --arg r "$ROLE_NAME" '.aws.roles[$e][$r] // empty' "$POLICY_FILE")
+AWS_REGION_VAL=$(jq -r '.aws.region // "ap-northeast-1"' "$POLICY_FILE")
+GCP_PROJECT_VAL=$(jq -r --arg e "$ENV_NAME" '.gcp.projects[$e] // empty' "$POLICY_FILE")
+GCP_SA_EMAIL=$(jq -r --arg e "$ENV_NAME" --arg r "$ROLE_NAME" '.gcp.serviceAccounts[$e][$r] // empty' "$POLICY_FILE")
+
 TOOL_RAW="$1"
 TOOL_BASE=$(basename "$TOOL_RAW")
 shift
 CMD_ARGS=("$@")
 CMD_STR="${TOOL_BASE} ${CMD_ARGS[*]:-}"
 
+is_mutating_role() {
+  [ "$ROLE_NAME" = "writer" ] || [ "$ROLE_NAME" = "admin" ]
+}
+
 validate_aws() {
+  [ -n "$AWS_ROLE_ARN" ] || die "No AWS role configured for env='$ENV_NAME' role='$ROLE_NAME' in $POLICY_FILE"
+
   local sub1="${CMD_ARGS[0]:-}"
   local sub2="${CMD_ARGS[1]:-}"
 
-  # Always blocked AWS services/actions
-  if grep -Eiq '^(iam|organizations|account|kms)([[:space:]]|$)' <<<"${sub1} ${sub2}"; then
+  # Organization/account/audit tampering is always blocked regardless of role
+  if grep -Eiq '^(organizations|account)([[:space:]]|$)' <<<"${sub1} ${sub2}"; then
     die "AWS service '$sub1' is blocked for AI agents."
   fi
   if [ "$sub1" = "sts" ] && [ "$sub2" = "assume-role" ]; then
@@ -117,39 +133,49 @@ validate_aws() {
     die "Destructive AWS security/audit action is blocked."
   fi
 
-  if [ "$ROLE_NAME" = "readonly" ]; then
+  # IAM / KMS require explicit admin role
+  if [ "$ROLE_NAME" != "admin" ] && grep -Eiq '^(iam|kms)([[:space:]]|$)' <<<"${sub1} ${sub2}"; then
+    die "AWS service '$sub1' requires --role admin (blocked under '$ROLE_NAME')."
+  fi
+
+  if [ "$ROLE_NAME" = "reader" ]; then
     if ! grep -Eiq '^(sts get-caller-identity|s3 ls|logs (describe|get|filter-log-events|tail)|[a-z0-9-]+ (describe-|list-|get-))' <<<"${CMD_ARGS[*]:-}"; then
-      die "Command not permitted under AWS 'readonly' role: $CMD_STR"
+      die "Command not permitted under AWS 'reader' role: $CMD_STR"
     fi
   fi
 }
 
 validate_gcloud() {
-  local expected_proj
-  expected_proj=$(jq -r --arg e "$ENV_NAME" '.gcp.projects[$e] // empty' "$POLICY_FILE")
-  [ -n "$expected_proj" ] || die "No GCP project configured for env '$ENV_NAME' in $POLICY_FILE"
+  [ -n "$GCP_PROJECT_VAL" ] || die "No GCP project configured for env '$ENV_NAME' in $POLICY_FILE"
+  [ -n "$GCP_SA_EMAIL" ] || die "No GCP service account configured for env='$ENV_NAME' role='$ROLE_NAME' in $POLICY_FILE"
 
   # Reject explicit mismatched --project
   local arg next_is_proj=0
   for arg in "${CMD_ARGS[@]}"; do
     if [ "$next_is_proj" -eq 1 ]; then
-      [ "$arg" = "$expected_proj" ] || die "Cross-project access denied: '$arg' != '$expected_proj'"
+      [ "$arg" = "$GCP_PROJECT_VAL" ] || die "Cross-project access denied: '$arg' != '$GCP_PROJECT_VAL'"
       next_is_proj=0
     elif [ "$arg" = "--project" ]; then
       next_is_proj=1
     elif [[ "$arg" == --project=* ]]; then
       local val="${arg#--project=}"
-      [ "$val" = "$expected_proj" ] || die "Cross-project access denied: '$val' != '$expected_proj'"
+      [ "$val" = "$GCP_PROJECT_VAL" ] || die "Cross-project access denied: '$val' != '$GCP_PROJECT_VAL'"
     fi
   done
 
-  if grep -Eiq '^(auth|iam|organizations)([[:space:]]|$)|projects[[:space:]]+delete' <<<"${CMD_ARGS[*]:-}"; then
-    die "Sensitive gcloud auth/iam/project-delete command is blocked."
+  # Always block auth manipulation, orgs, billing, and project deletion
+  if grep -Eiq '^(auth|organizations|billing)([[:space:]]|$)|projects[[:space:]]+delete|iam[[:space:]]+service-accounts[[:space:]]+keys[[:space:]]+create' <<<"${CMD_ARGS[*]:-}"; then
+    die "Sensitive gcloud auth/org/billing/project-delete/SA-key command is blocked."
   fi
 
-  if [ "$ROLE_NAME" = "readonly" ]; then
+  # IAM / set-iam-policy / add-iam-policy-binding require admin
+  if [ "$ROLE_NAME" != "admin" ] && grep -Eiq '(^iam([[:space:]]|$)|set-iam-policy|add-iam-policy-binding|remove-iam-policy-binding)' <<<"${CMD_ARGS[*]:-}"; then
+    die "GCP IAM modification requires --role admin (blocked under '$ROLE_NAME')."
+  fi
+
+  if [ "$ROLE_NAME" = "reader" ]; then
     if ! grep -Eiq '(^|[[:space:]])(list|describe|get|get-iam-policy|read|tail|logs)([[:space:]]|$)' <<<"${CMD_ARGS[*]:-}"; then
-      die "Command not permitted under GCP 'readonly' role: $CMD_STR"
+      die "Command not permitted under GCP 'reader' role: $CMD_STR"
     fi
   fi
 }
@@ -157,6 +183,9 @@ validate_gcloud() {
 validate_terraform() {
   if ! jq -e --arg e "$ENV_NAME" '.terraform.allowedEnvs | index($e) != null' "$POLICY_FILE" >/dev/null; then
     die "Terraform is not permitted for env '$ENV_NAME' in $POLICY_FILE"
+  fi
+  if [ -z "$AWS_ROLE_ARN" ] && [ -z "$GCP_SA_EMAIL" ]; then
+    die "Neither AWS role nor GCP SA is configured for env='$ENV_NAME' role='$ROLE_NAME'"
   fi
 
   local sub="${CMD_ARGS[0]:-}"
@@ -178,11 +207,10 @@ validate_terraform() {
       esac
       ;;
     apply)
-      [ "$ROLE_NAME" = "deployer" ] || die "terraform apply requires --role deployer."
+      is_mutating_role || die "terraform apply requires --role writer (or --role admin when IAM changes are included)."
       if ! jq -e --arg e "$ENV_NAME" '.terraform.applyAllowedEnvs | index($e) != null' "$POLICY_FILE" >/dev/null; then
         die "terraform apply is not allowed for env '$ENV_NAME' in $POLICY_FILE"
       fi
-      # Require an explicit plan file (non-flag arg after 'apply')
       local has_plan_file=0 i
       for ((i=1; i<${#CMD_ARGS[@]}; i++)); do
         if [[ "${CMD_ARGS[$i]}" != -* ]]; then
@@ -220,7 +248,7 @@ validate_docker() {
   done
 
   if [ "$sub" = "push" ]; then
-    [ "$ROLE_NAME" = "deployer" ] || die "docker push requires --role deployer."
+    is_mutating_role || die "docker push requires --role writer (or admin)."
     local target_img="${CMD_ARGS[-1]:-}"
     if ! jq -e --arg img "$target_img" '
       (.docker.allowedRegistries // []) | any(. as $p | ($img | startswith($p)))
@@ -236,7 +264,7 @@ validate_git() {
     status|diff|log|fetch|pull)
       ;;
     push)
-      [ "$ROLE_NAME" = "deployer" ] || die "git push requires --role deployer."
+      is_mutating_role || die "git push requires --role writer (or admin)."
       local arg
       for arg in "${CMD_ARGS[@]}"; do
         case "$arg" in
@@ -299,10 +327,6 @@ fi
 rc=0
 (
   set -euo pipefail
-  AWS_ROLE_ARN=$(jq -r --arg e "$ENV_NAME" --arg r "$ROLE_NAME" '.aws.roles[$e][$r] // empty' "$POLICY_FILE")
-  AWS_REGION_VAL=$(jq -r '.aws.region // "ap-northeast-1"' "$POLICY_FILE")
-  GCP_PROJECT_VAL=$(jq -r --arg e "$ENV_NAME" '.gcp.projects[$e] // empty' "$POLICY_FILE")
-  GCP_SA_EMAIL=$(jq -r --arg e "$ENV_NAME" --arg r "$ROLE_NAME" '.gcp.serviceAccounts[$e][$r] // empty' "$POLICY_FILE")
 
   acquire_aws_sts() {
     [ -n "$AWS_ROLE_ARN" ] || die "No AWS role ARN for env='$ENV_NAME' role='$ROLE_NAME'"
@@ -324,7 +348,9 @@ rc=0
   acquire_gcp_token() {
     [ -n "$GCP_SA_EMAIL" ] || die "No GCP SA for env='$ENV_NAME' role='$ROLE_NAME'"
     local tok
-    tok=$(gcloud auth print-access-token --impersonate-service-account="$GCP_SA_EMAIL")
+    tok=$(gcloud auth print-access-token \
+      --impersonate-service-account="$GCP_SA_EMAIL" \
+      --lifetime="${TTL_SECONDS}")
     export CLOUDSDK_AUTH_ACCESS_TOKEN="$tok"
     export GOOGLE_OAUTH_ACCESS_TOKEN="$tok"
     if [ -n "$GCP_PROJECT_VAL" ]; then

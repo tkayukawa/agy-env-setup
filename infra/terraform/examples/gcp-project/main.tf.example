@@ -1,0 +1,60 @@
+# Example per-project root Terraform configuration calling the reusable GCP module.
+# Never commit real project IDs or operator emails to a public repository.
+# Use ./scripts/new-gcp-project-tf.sh <project-id> <operator-name> <operator-email> [target-dir] to generate.
+
+terraform {
+  required_version = ">= 1.5.0"
+
+  # Recommended in team/customer repos: store state in a GCS bucket
+  # backend "gcs" {
+  #   bucket = "example-client-dev-tfstate"
+  #   prefix = "agy-agent-iam/example-user"
+  # }
+
+  required_providers {
+    google = {
+      source  = "hashicorp/google"
+      version = ">= 5.0"
+    }
+  }
+}
+
+provider "google" {
+  project = var.project_id
+}
+
+variable "project_id" {
+  type = string
+}
+
+variable "operator_name" {
+  type = string
+}
+
+variable "operator_members" {
+  type = list(string)
+}
+
+module "agent_iam" {
+  # When placed inside agy-env-setup/local/gcp/<project-id>-<operator-name>/:
+  source = "../../../infra/terraform/gcp"
+
+  # When placed inside a separate customer repository:
+  # source = "git::https://github.com/tkayukawa/agy-env-setup.git//infra/terraform/gcp?ref=main"
+
+  project_id       = var.project_id
+  operator_name    = var.operator_name
+  operator_members = var.operator_members
+}
+
+output "reader_service_account_email" {
+  value = module.agent_iam.reader_service_account_email
+}
+
+output "writer_service_account_email" {
+  value = module.agent_iam.writer_service_account_email
+}
+
+output "admin_service_account_email" {
+  value = module.agent_iam.admin_service_account_email
+}

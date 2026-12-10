@@ -1,6 +1,6 @@
-variable "name_prefix" {
+variable "operator_name" {
   type        = string
-  description = "Prefix for IAM role/policy names (e.g., client-dev)."
+  description = "Human operator identifier used in IAM role names: agent-<operator_name>-reader|writer|admin."
 }
 
 variable "trusted_principal_arns" {
@@ -23,17 +23,29 @@ variable "require_mfa" {
 variable "allowed_regions" {
   type        = list(string)
   default     = ["ap-northeast-1"]
-  description = "Allowed AWS regions enforced by the permission boundary."
+  description = "Allowed AWS regions enforced by the non-admin permission boundary."
 }
 
-variable "readonly_policy_arns" {
+variable "reader_policy_arns" {
   type        = list(string)
   default     = ["arn:aws:iam::aws:policy/ReadOnlyAccess"]
-  description = "IAM policies attached to the readonly AI agent role."
+  description = "IAM policies attached to agent-<operator_name>-reader."
 }
 
-variable "deployer_policy_arns" {
+variable "writer_policy_arns" {
   type        = list(string)
-  default     = []
-  description = "Least-privilege IAM policies attached to the dev deployer AI agent role."
+  default     = ["arn:aws:iam::aws:policy/PowerUserAccess"]
+  description = "IAM policies attached to agent-<operator_name>-writer (bounded by non-admin boundary blocking iam:*)."
+}
+
+variable "admin_policy_arns" {
+  type        = list(string)
+  default     = ["arn:aws:iam::aws:policy/AdministratorAccess"]
+  description = "IAM policies attached to agent-<operator_name>-admin (bounded by admin boundary blocking org/CloudTrail tampering)."
+}
+
+variable "enable_admin_role" {
+  type        = bool
+  default     = true
+  description = "Whether to provision agent-<operator_name>-admin."
 }
