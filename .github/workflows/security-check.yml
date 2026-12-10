@@ -38,3 +38,4 @@ jobs:
         run: |
           ./tests/test-hooks.sh
           ./tests/test-cloud-exec.sh
+          ./tests/test-git-hooks.sh
