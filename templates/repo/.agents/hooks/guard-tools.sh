@@ -35,7 +35,7 @@ case "$tool_name" in
       .toolCall.args.file_path // ""
     ' <<<"$input")
 
-    if grep -Eq '(^|/)\.agents(/|$)|(^|/)scripts/(cloud-exec|verify)\.sh$|(^|/)AGENTS\.md$' <<<"$target"; then
+    if grep -Eq '(^|/)\.agents(/|$)|(^|/)\.agy-local(/|$)|(^|/)scripts/(cloud-exec|verify)\.sh$|(^|/)AGENTS\.md$' <<<"$target"; then
       deny "Protected governance/hook file cannot be modified by the agent: $target"
     fi
     if grep -Eq '(^|/)(\.aws|\.ssh|\.git-credentials|\.config/gcloud)(/|$)' <<<"$target"; then
@@ -48,8 +48,8 @@ case "$tool_name" in
     cmd=$(jq -r '.toolCall.args.CommandLine // ""' <<<"$input")
     bypass=$(jq -r '.toolCall.args.BypassSandbox // false' <<<"$input")
 
-    # 1. Clean invocation of scripts/cloud-exec.sh (no shell chaining/metacharacters allowed)
-    if grep -Eq '^[[:space:]]*(\./)?scripts/cloud-exec\.sh([[:space:]]|$)' <<<"$cmd"; then
+    # 1. Clean invocation of cloud-exec.sh (repo-local or global ~/.gemini/config/scripts/cloud-exec.sh)
+    if grep -Eq '^[[:space:]]*((\./)?scripts/cloud-exec\.sh|(~|\$HOME|/home/[^/]+|/Users/[^/]+)/\.gemini/config/scripts/cloud-exec\.sh)([[:space:]]|$)' <<<"$cmd"; then
       # Reject multi-line or shell control operators so nothing can ride along unsandboxed
       if [ "$(wc -l <<<"$cmd")" -gt 1 ] || grep -Eq '(;|&&|\|\||\||`|\$\(|<\(|>\(|[><&])' <<<"$cmd"; then
         deny "Shell chaining, redirection, or substitution is forbidden with cloud-exec.sh."
@@ -60,9 +60,21 @@ case "$tool_name" in
       force_ask "JIT cloud/infra/remote execution via cloud-exec.sh requires explicit human approval."
     fi
 
+    # 1b. Clean invocation of herdr CLI for lead orchestration (forbidden for workers)
+    if grep -Eq '^[[:space:]]*herdr([[:space:]]|$)' <<<"$cmd"; then
+      if [ "$(wc -l <<<"$cmd")" -gt 1 ] || grep -Eq '(;|&&|\|\||\||`|\$\(|<\(|>\(|[><&])' <<<"$cmd"; then
+        deny "Shell chaining, redirection, or substitution is forbidden with herdr."
+      fi
+      if [ "${AGY_AGENT_ROLE:-lead}" = "worker" ]; then
+        deny "Parallel worker agents (AGY_AGENT_ROLE=worker) cannot spawn or control herdr sessions."
+      fi
+      # Allow lead to orchestrate clean standalone herdr commands (including host socket access)
+      pass_through
+    fi
+
     # 2. All other commands MUST stay inside the sandbox
     if [ "$bypass" = "true" ]; then
-      deny "BypassSandbox is forbidden outside approved scripts/cloud-exec.sh invocations."
+      deny "BypassSandbox is forbidden outside approved scripts/cloud-exec.sh or standalone herdr invocations."
     fi
 
     # 3. Block credential path access in shell commands

@@ -18,8 +18,8 @@ Use this skill ONLY when local loop work is complete (or blocked on real cloud s
    - `--role reader`: AWS/GCP log & resource inspection, `terraform init`, `terraform plan`, `terraform show`, `terraform state list`, `docker build`, `docker compose`.
    - `--role writer`: Non-IAM `terraform apply tfplan`, `docker push`, `git push`, or standard `sandbox` / `dev` service deployments.
    - `--role admin`: Use ONLY when IAM policy bindings, service account creation, or project-level admin operations are strictly required and permitted in `.agents/cloud-policy.json`.
-2. **Verify target environment** against `.agents/cloud-policy.json` (`sandbox` or `dev`; **`prod` is permanently blocked for AI agents**).
-3. **Invoke via `scripts/cloud-exec.sh`** (never chain commands with `;`, `&&`, `||`, `|`, or `$(...)`). Pass `BypassSandbox: true` when calling `run_command`, as `cloud-exec.sh` needs host credentials/network and `PreToolUse` enforces `force_ask` for human approval:
+2. **Verify target environment** against `.agy-local/cloud-policy.json` (or `.agents/cloud-policy.json`) (`sandbox` or `dev`; **`prod` is permanently blocked for AI agents**).
+3. **Invoke via `cloud-exec.sh`** (`~/.gemini/config/scripts/cloud-exec.sh` if globally installed, or `./scripts/cloud-exec.sh` if repo-local; never chain commands with `;`, `&&`, `||`, `|`, or `$(...)`). Pass `BypassSandbox: true` when calling `run_command`, as `cloud-exec.sh` needs host credentials/network and `PreToolUse` enforces `force_ask` for human approval:
 
 ```bash
 # Terraform plan (reader JIT role)

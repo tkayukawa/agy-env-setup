@@ -71,12 +71,22 @@ agy-env-setup/
 既存の `trustedWorkspaces` 等を残したまま `~/.gemini/antigravity-cli/settings.json` へ設定を安全にマージします（バックアップ `.bak` も自動作成されます）。
 
 ### 3. 顧客アプリケーションリポジトリへの適用
+顧客リポジトリに Git 管理ファイルを追加しない **グローバル運用（推奨）** と、リポジトリ内で完結する **ローカル配布運用** の 2 通りを選べます。
+
+#### 方法 A: グローバル運用（顧客リポを汚さない・推奨）
+```bash
+# 1. マシン全体に1回だけインストール (~/.gemini/config/ と settings.json)
+./scripts/install-global.sh
+
+# 2. 各顧客リポジトリで .git/info/exclude + .agy-local/ のみ作成
+./scripts/init-repo-local.sh /path/to/clients/<customer>/<app-repo>
+```
+
+#### 方法 B: リポジトリ同梱運用（チームで .agents/ を共有したい場合）
 ```bash
 ./scripts/init-repo.sh /path/to/clients/<customer>/<app-repo>
-cd /path/to/clients/<customer>/<app-repo>
-cp .agents/cloud-policy.example.json .agents/cloud-policy.json
-# .agents/cloud-policy.json に顧客の sandbox / dev アカウント・プロジェクト ID を設定（prod は恒久ブロック、公開リポにはコミットしないこと）
 ```
+それぞれの環境で `cloud-policy.json` に顧客の `sandbox` / `dev` アカウント・プロジェクト ID を設定してください（`prod` は恒久ブロック、公開リポにはコミットしないこと）。
 
 ### 4. `herdr` での起動
 ```bash

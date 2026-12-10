@@ -6,7 +6,11 @@ set -euo pipefail
 
 input=$(cat)
 ws=$(jq -r '.workspacePaths[0] // .cwd // "."' <<<"$input")
-state="$ws/.agents/loop"
+if [ -d "$ws/.agy-local" ]; then
+  state="$ws/.agy-local/loop"
+else
+  state="$ws/.agents/loop"
+fi
 
 stop() {
   echo '{"decision": "stop"}'
@@ -39,9 +43,16 @@ if git -C "$ws" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
 fi
 
 if [ -z "$out" ]; then
-  if [ ! -x "$ws/scripts/verify.sh" ]; then
-    out="scripts/verify.sh is missing or not executable."
-  elif out=$(cd "$ws" && ./scripts/verify.sh 2>&1); then
+  verify_script=""
+  if [ -x "$ws/.agy-local/verify.sh" ]; then
+    verify_script="$ws/.agy-local/verify.sh"
+  elif [ -x "$ws/scripts/verify.sh" ]; then
+    verify_script="$ws/scripts/verify.sh"
+  fi
+
+  if [ -z "$verify_script" ]; then
+    out="verify.sh (.agy-local/verify.sh or scripts/verify.sh) is missing or not executable."
+  elif out=$(cd "$ws" && "$verify_script" 2>&1); then
     rm -f "$count_file"
     stop
   fi

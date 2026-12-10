@@ -34,12 +34,14 @@ TARGET_DIR=$(cd "$TARGET_DIR" && pwd)
 
 mkdir -p "$TARGET_DIR/.agents/hooks" \
          "$TARGET_DIR/.agents/skills/cloud-ops" \
+         "$TARGET_DIR/.agents/skills/herdr-worker" \
          "$TARGET_DIR/scripts"
 
 cp "$TPL_DIR/.agents/hooks.json" "$TARGET_DIR/.agents/hooks.json"
 cp "$TPL_DIR/.agents/hooks/"*.sh "$TARGET_DIR/.agents/hooks/"
 cp "$TPL_DIR/.agents/cloud-policy.example.json" "$TARGET_DIR/.agents/cloud-policy.example.json"
 cp "$TPL_DIR/.agents/skills/cloud-ops/SKILL.md" "$TARGET_DIR/.agents/skills/cloud-ops/SKILL.md"
+cp "$TPL_DIR/.agents/skills/herdr-worker/SKILL.md" "$TARGET_DIR/.agents/skills/herdr-worker/SKILL.md"
 cp "$TPL_DIR/scripts/cloud-exec.sh" "$TARGET_DIR/scripts/cloud-exec.sh"
 
 if [ ! -f "$TARGET_DIR/scripts/verify.sh" ] || [ "$FORCE" -eq 1 ]; then

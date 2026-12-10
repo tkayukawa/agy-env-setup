@@ -52,7 +52,9 @@ expect_ok "aws reader describe in sandbox" "$EXEC" --env sandbox --role reader -
 expect_ok "gcloud reader matching sandbox project" "$EXEC" --env sandbox --role reader --reason "test" --dry-run -- gcloud run services list --project example-client-sandbox
 expect_ok "gcloud reader matching dev project" "$EXEC" --env dev --role reader --reason "test" --dry-run -- gcloud run services list --project example-client-dev
 expect_ok "terraform plan under reader in sandbox" "$EXEC" --env sandbox --role reader --reason "test" --dry-run -- terraform plan -out=tfplan
+expect_ok "terraform -chdir=infra plan under reader in sandbox" "$EXEC" --env sandbox --role reader --reason "test" --dry-run -- terraform -chdir=infra plan -out=tfplan
 expect_ok "terraform apply tfplan under writer in sandbox" "$EXEC" --env sandbox --role writer --reason "test" --dry-run -- terraform apply tfplan
+expect_ok "terraform -chdir=infra apply tfplan under writer in sandbox" "$EXEC" --env sandbox --role writer --reason "test" --dry-run -- terraform -chdir=infra apply tfplan
 expect_ok "terraform apply tfplan under admin in sandbox" "$EXEC" --env sandbox --role admin --reason "test" --dry-run -- terraform apply tfplan
 expect_ok "gcloud iam list under admin in sandbox" "$EXEC" --env sandbox --role admin --reason "test" --dry-run -- gcloud iam service-accounts list
 expect_ok "docker build under reader" "$EXEC" --env sandbox --role reader --reason "test" --dry-run -- docker build -t app:sandbox .

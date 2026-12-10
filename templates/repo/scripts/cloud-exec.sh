@@ -8,7 +8,11 @@
 set -euo pipefail
 
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-REPO_ROOT=$(cd "$SCRIPT_DIR/.." && pwd)
+if [[ "$SCRIPT_DIR" == *"/.gemini/config/scripts" ]]; then
+  REPO_ROOT=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
+else
+  REPO_ROOT=$(cd "$SCRIPT_DIR/.." && pwd)
+fi
 
 usage() {
   cat >&2 <<'EOF'
@@ -88,8 +92,14 @@ case "$ROLE_NAME" in
   *) die "Invalid --role '$ROLE_NAME'. Allowed: reader, writer, admin." ;;
 esac
 
-POLICY_FILE="${AGY_CLOUD_POLICY_FILE:-$REPO_ROOT/.agents/cloud-policy.json}"
-[ -f "$POLICY_FILE" ] || die "Cloud policy file not found: $POLICY_FILE (copy .agents/cloud-policy.example.json and customize)"
+if [ -n "${AGY_CLOUD_POLICY_FILE:-}" ]; then
+  POLICY_FILE="$AGY_CLOUD_POLICY_FILE"
+elif [ -f "$REPO_ROOT/.agy-local/cloud-policy.json" ]; then
+  POLICY_FILE="$REPO_ROOT/.agy-local/cloud-policy.json"
+else
+  POLICY_FILE="$REPO_ROOT/.agents/cloud-policy.json"
+fi
+[ -f "$POLICY_FILE" ] || die "Cloud policy file not found: $POLICY_FILE (set up .agy-local/cloud-policy.json or .agents/cloud-policy.json)"
 jq empty "$POLICY_FILE" >/dev/null 2>&1 || die "Invalid JSON in policy file: $POLICY_FILE"
 
 if ! jq -e --arg e "$ENV_NAME" '.allowedEnvs | index($e) != null' "$POLICY_FILE" >/dev/null; then
@@ -188,7 +198,19 @@ validate_terraform() {
     die "Neither AWS role nor GCP SA is configured for env='$ENV_NAME' role='$ROLE_NAME'"
   fi
 
-  local sub="${CMD_ARGS[0]:-}"
+  local sub="" sub_idx=0 i
+  for ((i=0; i<${#CMD_ARGS[@]}; i++)); do
+    local a="${CMD_ARGS[$i]}"
+    if [[ "$a" == -chdir=* ]]; then
+      continue
+    elif [ "$a" = "-chdir" ]; then
+      i=$((i + 1))
+      continue
+    fi
+    sub="$a"
+    sub_idx="$i"
+    break
+  done
   local arg
   for arg in "${CMD_ARGS[@]}"; do
     if [ "$arg" = "-auto-approve" ] || [[ "$arg" == -auto-approve=* ]]; then
@@ -200,7 +222,7 @@ validate_terraform() {
     fmt|validate|version|init|plan|show|output|providers)
       ;;
     state)
-      local sub2="${CMD_ARGS[1]:-}"
+      local sub2="${CMD_ARGS[$((sub_idx + 1))]:-}"
       case "$sub2" in
         list|show) ;;
         *) die "terraform state '$sub2' is blocked." ;;
@@ -212,7 +234,7 @@ validate_terraform() {
         die "terraform apply is not allowed for env '$ENV_NAME' in $POLICY_FILE"
       fi
       local has_plan_file=0 i
-      for ((i=1; i<${#CMD_ARGS[@]}; i++)); do
+      for ((i=sub_idx+1; i<${#CMD_ARGS[@]}; i++)); do
         if [[ "${CMD_ARGS[$i]}" != -* ]]; then
           has_plan_file=1
           break
@@ -301,7 +323,12 @@ esac
 
 write_audit_log() {
   local rc="$1"
-  local log_dir="$REPO_ROOT/.agents/logs"
+  local log_dir
+  if [ -d "$REPO_ROOT/.agy-local" ]; then
+    log_dir="$REPO_ROOT/.agy-local/logs"
+  else
+    log_dir="$REPO_ROOT/.agents/logs"
+  fi
   mkdir -p "$log_dir"
   jq -cn \
     --arg ts "$(date -Iseconds)" \

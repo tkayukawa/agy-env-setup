@@ -66,6 +66,8 @@ assert_decision "env-prefixed aws bypass blocked" "deny" "$(cmd_payload 'FOO=1 a
 
 # 3. Protected file edits denied
 assert_decision "write to .agents/hooks.json blocked" "deny" "$(write_payload '.agents/hooks.json')"
+assert_decision "write to .agy-local/cloud-policy.json blocked" "deny" "$(write_payload '.agy-local/cloud-policy.json')"
+assert_decision "write to .agy-local/verify.sh blocked" "deny" "$(write_payload '/tmp/ws/.agy-local/verify.sh')"
 assert_decision "write to scripts/cloud-exec.sh blocked" "deny" "$(write_payload 'scripts/cloud-exec.sh')"
 assert_decision "write to scripts/verify.sh blocked" "deny" "$(write_payload '/tmp/ws/scripts/verify.sh')"
 assert_decision "write to AGENTS.md blocked" "deny" "$(write_payload 'AGENTS.md')"
@@ -74,11 +76,24 @@ assert_decision "normal src edit allowed" "allow" "$(write_payload 'src/app.ts')
 # 4. cloud-exec.sh gating (force_ask for lead, deny for worker, deny if chained)
 assert_decision "clean cloud-exec.sh forces ask for lead" "force_ask" \
   "$(cmd_payload './scripts/cloud-exec.sh --env sandbox --role reader --reason "check" -- aws ecs list-clusters' true)"
+assert_decision "global cloud-exec.sh forces ask for lead" "force_ask" \
+  "$(cmd_payload '~/.gemini/config/scripts/cloud-exec.sh --env sandbox --role reader --reason "check" -- gcloud projects list' true)"
 assert_decision "cloud-exec.sh denied for worker" "deny" \
   "$(cmd_payload './scripts/cloud-exec.sh --env sandbox --role reader --reason "check" -- aws ecs list-clusters' true)" \
   "AGY_AGENT_ROLE=worker"
 assert_decision "chained cloud-exec.sh denied" "deny" \
   "$(cmd_payload './scripts/cloud-exec.sh --env sandbox --role reader --reason "x" -- aws s3 ls; rm -rf /' true)"
+
+# 4b. herdr orchestration gating (allowed for lead, deny for worker, deny if chained)
+assert_decision "herdr allowed for lead in sandbox" "allow" \
+  "$(cmd_payload 'herdr agent list' false)"
+assert_decision "herdr allowed for lead with BypassSandbox" "allow" \
+  "$(cmd_payload 'herdr agent list' true)"
+assert_decision "herdr denied for worker" "deny" \
+  "$(cmd_payload 'herdr agent list' false)" \
+  "AGY_AGENT_ROLE=worker"
+assert_decision "chained herdr denied" "deny" \
+  "$(cmd_payload 'herdr agent list && rm -rf /' false)"
 
 # 5. Stop hook loop-gate.sh tests in a temp git repo
 TMP_WS=$(mktemp -d)

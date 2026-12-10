@@ -58,7 +58,7 @@ case "$MODE" in
       AGY_AGENT_ROLE=worker \
       AGY_LOOP_ACTIVE=1 \
       COMPOSE_PROJECT_NAME="${REPO_NAME}_${TASK_ID}" \
-      agy --sandbox
+      agy --sandbox --mode accept-edits
     ;;
 
   *)
