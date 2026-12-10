@@ -17,11 +17,14 @@
       "command(printenv AGY_AGENT_ROLE)",
       "command(terraform fmt)",
       "command(terraform validate)",
+      "command(terraform init -backend=false)",
       "command(regex:npm run (build|lint|typecheck|test))",
       "read_url(registry.npmjs.org)",
       "read_url(pypi.org)",
       "read_url(files.pythonhosted.org)",
-      "read_url(proxy.golang.org)"
+      "read_url(proxy.golang.org)",
+      "read_url(registry.terraform.io)",
+      "read_url(releases.hashicorp.com)"
     ],
     "ask": [],
     "deny": [
@@ -32,7 +35,6 @@
       "command(terraform apply)",
       "command(terraform destroy)",
       "command(terraform plan)",
-      "command(terraform init)",
       "command(pulumi)",
       "command(kubectl)",
       "command(helm)",
