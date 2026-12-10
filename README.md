@@ -13,8 +13,8 @@ Antigravity CLI (`agy`) の **Terminal Sandbox** を活用し、以下の運用�
 本リポジトリはパブリック公開を前提としているため、**秘密情報および顧客固有識別子をリポジトリに含めない構造**になっています。
 
 - 本リポジトリにある設定はすべて **汎用テンプレート**（`*.example.json`, `*.tfvars.example`）です。
-- 顧客別のアカウント ID・プロジェクト ID・Terraform 変数・状態・実行監査ログは `.gitignore` で除外しています：
-  - `cloud-policy.json`, `.agents/cloud-policy.json`, `local/`
+- 顧客別のアカウント ID・プロジェクト ID・Terraform 変数・状態・実行監査ログ・作業メモは `.gitignore` で除外しています：
+  - `cloud-policy.json`, `.agents/cloud-policy.json`, `local/`, `work/`
   - `*.tfvars`, `*.tfstate*`, `.terraform/`, `*.tfplan`, `tfplan`
   - `.env*`, `*.pem`, `*.key`, `*credentials*.json`
   - `.agents/logs/`, `.agents/loop/`, `*BLOCKED.md`
@@ -28,29 +28,28 @@ Antigravity CLI (`agy`) の **Terminal Sandbox** を活用し、以下の運用�
 agy-env-setup/
 ├── config/
 │   └── antigravity-cli.settings.example.json  # ~/.gemini/antigravity-cli/settings.json 用雛形
-├── docs/
-│   ├── architecture-and-build-log.md          # 全体像・設計知見・実装プロセス記録（ブログ執筆用）
-│   └── phase0-verification.md                 # Phase 0 実機確認手順書（Google Workspace / Hooks / herdr）
 ├── infra/terraform/
 │   ├── aws/                                   # AI Agent 専用 IAM Role + Permission Boundary モジュール
 │   ├── gcp/                                   # AI Agent 専用 Service Account モジュール (鍵レス Impersonation)
 │   └── examples/gcp-project/                  # GCP プロジェクト別呼び出しルート構成の雛形
 ├── scripts/
+│   ├── install-global.sh                      # ~/.gemini/config/ へ共通フック・スキル・ブローカーを一括配置
 │   ├── install-cli-settings.sh                # ~/.gemini/antigravity-cli/settings.json への安全なマージ
+│   ├── init-repo-local.sh                     # .git/info/exclude + .agy-local/ のみ作成（リポ無汚染）
 │   ├── init-repo.sh                           # 顧客リポジトリへ .agents/ と scripts/ を導入
 │   ├── new-gcp-project-tf.sh                  # GCP プロジェクト別 Terraform ディレクトリ生成 (local/gcp/<id> 等)
 │   ├── herdr-agent.sh                         # worktree 分離した lead / worker セッション起動
 │   └── phase0-smoke.sh                        # ローカル環境チェック
-├── templates/repo/                            # 顧客アプリリポジトリへ配布される実体
+├── templates/repo/                            # 顧客アプリリポジトリ / グローバル設定へ配布される実体
 │   ├── AGENTS.md
 │   ├── .agents/
 │   │   ├── hooks.json
 │   │   ├── cloud-policy.example.json
-│   │   ├── hooks/ (guard-tools.sh, redact-output.sh, loop-gate.sh)
-│   │   └── skills/cloud-ops/SKILL.md
+│   │   ├── hooks/ (session-init.sh, guard-tools.sh, redact-output.sh, loop-gate.sh)
+│   │   └── skills/ (cloud-ops/SKILL.md, herdr-worker/SKILL.md)
 │   └── scripts/ (cloud-exec.sh, verify.example.sh)
 └── tests/
-    ├── test-hooks.sh                          # PreToolUse / Stop フックの単体テスト
+    ├── test-hooks.sh                          # PreToolUse / Stop / SessionStart フックの単体テスト
     └── test-cloud-exec.sh                     # JIT ブローカーのポリシー強制テスト
 ```
 
@@ -58,11 +57,10 @@ agy-env-setup/
 
 ## クイックスタート
 
-### 1. Phase 0: 環境確認
+### 1. 環境確認
 ```bash
 ./scripts/phase0-smoke.sh
 ```
-手順の詳細は [docs/phase0-verification.md](docs/phase0-verification.md) を参照してください。
 
 ### 2. CLI グローバル設定の配置
 ```bash

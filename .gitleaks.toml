@@ -6,7 +6,6 @@ useDefault = true
 [allowlist]
 description = "Allow sanitized documentation and example placeholders"
 paths = [
-  '''^docs/''',
   '''\.example\.json$''',
   '''\.tfvars\.example$''',
   '''^tests/''',

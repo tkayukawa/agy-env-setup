@@ -4,6 +4,8 @@ set -euo pipefail
 
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 ROOT=$(cd "$SCRIPT_DIR/.." && pwd)
+export AGY_AGENT_ROLE=lead
+unset AGY_LOOP_ACTIVE || true
 GUARD="$ROOT/templates/repo/.agents/hooks/guard-tools.sh"
 LOOP_GATE="$ROOT/templates/repo/.agents/hooks/loop-gate.sh"
 SESSION_INIT="$ROOT/templates/repo/.agents/hooks/session-init.sh"

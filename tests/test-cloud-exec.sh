@@ -4,6 +4,7 @@ set -euo pipefail
 
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 ROOT=$(cd "$SCRIPT_DIR/.." && pwd)
+export AGY_AGENT_ROLE=lead
 
 TMP_REPO=$(mktemp -d)
 trap 'rm -rf "$TMP_REPO"' EXIT
