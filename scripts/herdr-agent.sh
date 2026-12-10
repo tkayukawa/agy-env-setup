@@ -28,7 +28,7 @@ case "$MODE" in
   lead)
     echo "[herdr-agent] Starting LEAD session in $REPO_DIR"
     cd "$REPO_DIR"
-    exec env AGY_AGENT_ROLE=lead agy --sandbox "$@"
+    exec env AGY_AGENT_ROLE=lead AGY_LOOP_ACTIVE=0 agy --sandbox "$@"
     ;;
 
   worker)

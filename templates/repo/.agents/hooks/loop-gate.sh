@@ -51,7 +51,9 @@ if [ -z "$out" ]; then
   fi
 
   if [ -z "$verify_script" ]; then
-    out="verify.sh (.agy-local/verify.sh or scripts/verify.sh) is missing or not executable."
+    # Nothing to verify in this repo; do not trap the agent in an unsolvable loop.
+    rm -f "$count_file"
+    stop
   elif out=$(cd "$ws" && "$verify_script" 2>&1); then
     rm -f "$count_file"
     stop
